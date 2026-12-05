@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>운영자 · HUMAN VERIFICATION</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/operator.css">
+</head>
+<body>
+  <div class="app">
+    <header class="head">
+      <div class="title">HUMAN VERIFICATION <span>운영자</span></div>
+      <div class="pills">
+        <span class="pill" id="link-pill">관객 화면 확인 중</span>
+        <span class="pill" id="cam-pill">카메라 확인 중</span>
+        <span class="pill warn hidden" id="audio-pill">관객 화면 소리 차단됨 — 관객 화면을 한 번 클릭</span>
+        <span class="pill warn hidden" id="loading-pill">관객 화면 영상 불러오는 중</span>
+      </div>
+      <div class="head-right">
+        <div class="receipt">접수번호 <b id="receipt">—</b></div>
+        <div class="stats" title="오늘 진행 기록 (이 브라우저에만 저장)">
+          오늘 <b id="stat-total">0</b>명 · HUMAN <b id="stat-human">0</b> · NON-HUMAN <b id="stat-nonhuman">0</b>
+        </div>
+      </div>
+    </header>
+
+    <div class="alert hidden" id="missing-alert"></div>
+
+    <nav class="steps" id="steps"></nav>
+
+    <main class="main">
+      <section class="panel cam">
+        <div class="panel-label">관객 웹캠</div>
+        <div class="cam-box">
+          <video id="cam" muted autoplay playsinline></video>
+          <div class="cam-off" id="cam-off">CAMERA OFFLINE</div>
+        </div>
+      </section>
+
+      <section class="panel preview">
+        <div class="panel-label">관객 화면 미리보기</div>
+        <div class="preview-box" id="preview-box"></div>
+      </section>
+
+      <section class="panel cue">
+        <div class="cue-head">
+          <div class="cue-step"><span class="code" id="cue-code"></span><span id="cue-name"></span></div>
+          <div class="timers">
+            단계 <b id="t-step">00:00</b>
+            <span class="sep">·</span>
+            체험 <b id="t-session">00:00</b>
+          </div>
+        </div>
+        <div class="cue-text" id="cue-text"></div>
+        <div class="cue-next"><span>다음</span><span id="cue-next"></span></div>
+        <div class="cue-flash" id="cue-flash"></div>
+      </section>
+
+      <section class="panel verdict" id="verdict">
+        <div class="panel-label">판별 결과 <small>관객에게 보이지 않음</small></div>
+        <div class="verdict-rows">
+          <div class="vrow"><span>관객 선택</span><b id="v-choice">—</b></div>
+          <div class="vrow"><span>정답</span><b id="v-answer">—</b></div>
+        </div>
+        <div class="verdict-title" id="v-title">판정 대기</div>
+        <div class="verdict-line" id="v-line">인간 판별 단계에서 번호를 입력하면 표시됩니다.</div>
+      </section>
+    </main>
+
+    <footer class="controls">
+      <div class="primary">
+        <button class="btn-next" id="btn-next">다음 단계 <kbd>Space</kbd></button>
+        <div class="nums hidden" id="nums"></div>
+      </div>
+      <div class="secondary">
+        <button class="btn-small" id="btn-rejudge">판별 다시</button>
+        <button class="btn-small" id="btn-flash">섬광 끄기</button>
+        <button class="btn-small" id="btn-camera">카메라 다시 연결</button>
+        <button class="btn-small danger" id="btn-reset">처음부터</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="js/channel.js"></script>
+  <script src="js/operator.js"></script>
+</body>
+</html>

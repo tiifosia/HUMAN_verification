@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HUMAN VERIFICATION SYSTEM</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/audience.css">
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage">
+      <header class="topbar">
+        <div class="brand">
+          <span class="mark" aria-hidden="true"></span>
+          <span class="sysname" data-text="system_name"></span>
+        </div>
+        <div class="meta">
+          <span class="meta-item"><span class="meta-label" data-text="receipt_label"></span><b id="receipt"></b></span>
+          <span class="meta-item step" id="step-label"></span>
+        </div>
+      </header>
+
+      <main class="body">
+        <!-- S0 대기 -->
+        <section class="view" id="view-idle">
+          <div class="logo">
+            <span class="mark big" aria-hidden="true"></span>
+            <div class="logo-text" data-text="system_name"></div>
+          </div>
+          <div class="idle-text" data-text="waiting"></div>
+        </section>
+
+        <!-- S1 접속 -->
+        <section class="view" id="view-connect">
+          <div class="logo">
+            <span class="mark big" aria-hidden="true"></span>
+            <div class="logo-text" data-text="system_name"></div>
+          </div>
+          <div class="issue">
+            <div class="issue-label" id="issue-label"></div>
+            <div class="issue-bar"><div class="issue-fill" id="issue-fill"></div></div>
+            <div class="issue-number" id="issue-number"></div>
+          </div>
+        </section>
+
+        <!-- T1–T4, J, M -->
+        <section class="view" id="view-grid">
+          <div class="grid" id="grid"></div>
+          <div class="loading" id="loading" data-text="loading"></div>
+          <div class="move-msg" id="move-msg"></div>
+        </section>
+      </main>
+
+      <footer class="instruction" id="instruction"></footer>
+
+      <div id="flash" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <script src="js/channel.js"></script>
+  <script src="js/audience.js"></script>
+</body>
+</html>

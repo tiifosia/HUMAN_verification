@@ -1,0 +1,125 @@
+{
+  "_설명": "화면 문구·정답 칸·섬광 시점은 모두 이 파일에서 고칩니다. 고친 뒤 두 창을 새로고침(F5)하세요. '_'로 시작하는 항목은 메모입니다.",
+  "_항목": "answer 정답 칸(1–5) · flash_at 섬광 시작 시각(T2 영상 기준 초) · flash_ms 흰/검 화면 각각의 길이(170 이상) · camera_label 쓸 웹캠 이름 일부(비우면 크롬 기본 카메라) · operator_preview 운영자 화면 미리보기 켜기",
+
+  "answer": 3,
+  "flash_at": 2.40,
+  "flash_ms": 300,
+  "clip_seconds": 6,
+  "sync_tolerance": 0.1,
+
+  "video_dir": "assets/videos/",
+  "beep": "assets/sounds/beep.wav",
+  "beep_volume": 0.6,
+  "operator_preview": true,
+  "camera_label": "",
+
+  "texts": {
+    "system_name": "HUMAN VERIFICATION SYSTEM",
+    "receipt_label": "접수번호",
+    "receipt_empty": "—",
+    "waiting": "대기 중",
+    "issuing": "접수번호 발급 중",
+    "live_label": "LIVE",
+    "camera_offline": "CAMERA OFFLINE",
+    "loading": "LOADING"
+  },
+
+  "receipt": {
+    "_설명": "HV-월일-순번 (예: HV-1203-07). 순번은 날짜가 바뀌면 01부터 다시 시작합니다.",
+    "prefix": "HV"
+  },
+
+  "steps": [
+    {
+      "code": "S0",
+      "name": "대기",
+      "view": "idle",
+      "step_label": "",
+      "instruction": "",
+      "cue": "관객 입장 대기. 광과민성이 있다는 관객이면 입장 전에 '섬광 끄기'를 누른다.",
+      "next_hint": "안내자가 관객을 검사실 의자에 앉히면 '다음 단계'"
+    },
+    {
+      "code": "S1",
+      "name": "접속",
+      "view": "connect",
+      "step_label": "접속",
+      "instruction": "접수번호가 발급되었습니다. 화면을 바라봐 주십시오.",
+      "cue": "관객 화면에 접수번호가 발급된다. 관객이 화면을 보고 있는지 확인.",
+      "next_hint": "관객이 화면을 바라보면 '다음 단계' → 표정 검사"
+    },
+    {
+      "code": "T1",
+      "name": "표정 검사",
+      "view": "grid",
+      "video": "T1_smile",
+      "step_label": "STEP 1 / 5",
+      "instruction": "표본과 같이 자연스럽게 웃으십시오.",
+      "cue": "관객이 표본을 따라 웃는지 관찰.",
+      "next_hint": "웃는 반응을 확인하면 '다음 단계' → 시각 검사"
+    },
+    {
+      "code": "T2",
+      "name": "시각 검사",
+      "view": "grid",
+      "video": "T2_flash",
+      "flash": true,
+      "step_label": "STEP 2 / 5",
+      "instruction": "눈을 감았다가 뜨십시오.",
+      "cue": "관객이 눈을 감았다 뜨는지 관찰. 섬광은 영상 기준 시점에 자동으로 1회만 실행된다.",
+      "next_hint": "섬광 후 반응을 확인하면 '다음 단계' → 전염 검사"
+    },
+    {
+      "code": "T3",
+      "name": "전염 검사",
+      "view": "grid",
+      "video": "T3_yawn",
+      "step_label": "STEP 3 / 5",
+      "instruction": "",
+      "cue": "지시문 없음. 관객이 표본을 따라 하품하는지 지켜본다.",
+      "next_hint": "2–3회 반복을 지켜본 뒤 '다음 단계' → 미각 검사"
+    },
+    {
+      "code": "T4",
+      "name": "미각 검사",
+      "view": "grid",
+      "video": "T4_sour",
+      "step_label": "STEP 4 / 5",
+      "instruction": "책상 위의 사탕을 하나 입에 넣으십시오.",
+      "cue": "관객이 사탕을 입에 넣고 반응하는지 관찰.",
+      "next_hint": "반응을 확인하면 '다음 단계' → 인간 판별"
+    },
+    {
+      "code": "J",
+      "name": "인간 판별",
+      "view": "grid",
+      "video": "J_number",
+      "show_numbers": true,
+      "step_label": "STEP 5 / 5",
+      "instruction": "실제 인간이라고 생각하는 표본의 번호를 손가락으로 카메라에 보여 주십시오.",
+      "cue": "웹캠에서 관객이 보여 주는 손가락 개수를 확인해 번호(1–5)를 누른다. 불분명하면 누르지 않고 기다린다.",
+      "next_hint": "번호 입력 → 관객 화면은 '면접실로 이동'"
+    },
+    {
+      "code": "M",
+      "name": "이동",
+      "view": "move",
+      "step_label": "검사 종료",
+      "instruction": "검사가 종료되었습니다. 면접실로 이동하십시오.",
+      "cue": "관객이 면접실로 들어온다. 오른쪽 판정을 확인하고 면접을 진행한 뒤 판정 대사를 통보한다.",
+      "next_hint": "관객 퇴장 후 '처음부터'를 두 번 눌러 다음 관객 준비"
+    }
+  ],
+
+  "verdict": {
+    "human": {
+      "title": "HUMAN / AUTHENTICATED",
+      "line": "최종 인증을 승인합니다. 수고하셨습니다."
+    },
+    "nonhuman": {
+      "title": "NON-HUMAN / AUTHENTICATION FAILED",
+      "line": "인증 기준에 부합하지 않아 최종 인증이 거부되었습니다."
+    }
+  }
+}

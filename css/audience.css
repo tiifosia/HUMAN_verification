@@ -1,0 +1,243 @@
+/* 관객 화면 — 1920 × 1080 기준. 공공기관 검사 시스템처럼 건조하게. */
+:root {
+  --bg: #ffffff;
+  --ink: #161616;
+  --ink-2: #4a4a4a;
+  --ink-3: #8a8a8a;
+  --line: #d6d6d6;
+  --cell: #f2f2f2;
+  --font: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; cursor: none !important; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  font-family: var(--font);
+  color: var(--ink);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+body.preview { background: #e4e4e4; }
+
+#viewport { position: fixed; inset: 0; }
+
+#stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 상단 바 */
+.topbar {
+  height: 68px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 48px;
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 14px; }
+.sysname { font-size: 22px; font-weight: 700; letter-spacing: 0.12em; }
+.meta { display: flex; align-items: center; gap: 40px; font-size: 22px; color: var(--ink-2); }
+.meta-item { display: flex; align-items: baseline; gap: 12px; }
+.meta-label { font-size: 18px; color: var(--ink-3); }
+.meta-item b { font-weight: 700; color: var(--ink); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.meta-item.step { font-weight: 700; color: var(--ink); letter-spacing: 0.08em; min-width: 150px; justify-content: flex-end; }
+
+/* 기호: 얇은 사각형 안에 작은 사각형 */
+.mark {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  position: relative;
+  flex: none;
+}
+.mark::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  background: var(--ink);
+}
+.mark.big { width: 64px; height: 64px; border-width: 3px; }
+.mark.big::after { left: 16px; top: 16px; width: 26px; height: 26px; }
+
+/* 본문 */
+.body { flex: 1; position: relative; min-height: 0; }
+.view { position: absolute; inset: 0; display: none; }
+.view.active { display: flex; }
+
+#view-idle, #view-connect {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 72px;
+}
+.logo { display: flex; flex-direction: column; align-items: center; gap: 28px; }
+.logo-text { font-size: 44px; font-weight: 700; letter-spacing: 0.16em; }
+.idle-text { font-size: 30px; color: var(--ink-3); letter-spacing: 0.2em; }
+
+.issue { display: flex; flex-direction: column; align-items: center; gap: 22px; min-height: 190px; }
+.issue-label { font-size: 26px; color: var(--ink-2); letter-spacing: 0.04em; }
+.issue-bar { width: 520px; height: 4px; background: var(--line); }
+.issue-fill { height: 100%; width: 0; background: var(--ink); }
+.issue-number {
+  font-size: 84px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  min-height: 100px;
+}
+
+/* 3 × 2 격자 — 칸은 세로 4:5 */
+#view-grid { align-items: center; justify-content: center; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 344px);
+  grid-template-rows: repeat(2, 430px);
+  gap: 18px 22px;
+}
+.cell {
+  position: relative;
+  background: var(--cell);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.cell video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+  background: var(--cell);
+}
+.cell video.active { display: block; }
+.cell .num {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 1px solid var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.grid.numbers .cell .num { display: flex; }
+
+.cell.live video { transform: scaleX(-1); display: block; }
+.cell .tag {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 4px 10px;
+  background: #fff;
+  border: 1px solid var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cell .tag::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.cell .offline {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  background: var(--cell);
+}
+.cell.live.cam-off .offline { display: flex; }
+
+.loading {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: var(--ink-2);
+}
+#view-grid.is-loading .loading { display: flex; }
+
+/* M 이동: 표본은 멈추고 흐리게, 안내 문구만 */
+.move-msg {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 120px;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  word-break: keep-all;
+}
+#view-grid.moved .grid { filter: blur(14px) grayscale(1); opacity: 0.35; transition: filter 0.6s, opacity 0.6s; }
+#view-grid.moved .move-msg { display: flex; }
+
+/* 지시문 — 하단 중앙 한 줄 */
+.instruction {
+  height: 116px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  font-size: 38px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 0 48px;
+}
+.instruction .fade { animation: fadein 0.5s ease both; }
+
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+
+/* 섬광 — 화면 전체(격자 포함)를 덮는다 */
+#flash {
+  position: absolute;
+  inset: 0;
+  display: none;
+  z-index: 100;
+}
+#flash.white { display: block; background: #fff; }
+#flash.black { display: block; background: #000; }

@@ -1,0 +1,451 @@
+/* 운영자 화면. 상태의 주인: 단계를 넘기고 관객 화면에 state를 보낸다.
+ * 관객이 고른 번호·정답 여부는 이 화면 안에만 두고 관객 화면으로 보내지 않는다.
+ * 기록은 오늘 관객 수와 HUMAN / NON-HUMAN 횟수만 브라우저 저장소에 숫자로 남긴다.
+ */
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const STATE_KEY = 'hv-operator-state';
+  const STATS_KEY = 'hv-operator-stats';
+
+  let config = null;
+  let channel = null;
+  let steps = [];
+  let idx = {};
+
+  let state = null; // { date, stepIndex, receipt, flash, flashDone, choice, stepStartedAt, sessionStartedAt, rev }
+  let stats = null; // { date, seq, total, human, nonhuman }
+
+  let lastAudienceStatus = null;
+  let lastAudienceAt = 0;
+  let localMissing = [];
+  let resetArmedUntil = 0;
+  let resetTimer = 0;
+  let camStream = null;
+
+  /* ---------- 저장 ---------- */
+
+  function loadJSON(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  function saveJSON(key, v) {
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* 저장 실패는 무시 */ }
+  }
+
+  function loadStats() {
+    const today = HV.todayKey();
+    const s = loadJSON(STATS_KEY);
+    stats = s && s.date === today ? s : { date: today, seq: 0, total: 0, human: 0, nonhuman: 0 };
+  }
+  function saveStats() { saveJSON(STATS_KEY, stats); }
+
+  function issueReceipt() {
+    // 날짜가 바뀌었으면 순번을 다시 1부터
+    if (stats.date !== HV.todayKey()) stats = { date: HV.todayKey(), seq: 0, total: 0, human: 0, nonhuman: 0 };
+    stats.seq += 1;
+    saveStats();
+    return HV.formatReceipt(config, stats.seq);
+  }
+
+  function freshState(keepReceipt) {
+    return {
+      date: HV.todayKey(),
+      stepIndex: 0,
+      receipt: keepReceipt || issueReceipt(),
+      flash: true,
+      flashDone: false,
+      choice: null,
+      stepStartedAt: Date.now(),
+      sessionStartedAt: null,
+      rev: 0,
+    };
+  }
+
+  function loadState() {
+    const s = loadJSON(STATE_KEY);
+    if (s && s.date === HV.todayKey() && typeof s.stepIndex === 'number' && s.stepIndex < steps.length) {
+      state = s;
+    } else {
+      state = freshState();
+    }
+    saveState();
+  }
+  function saveState() { saveJSON(STATE_KEY, state); }
+
+  /* ---------- 시작 ---------- */
+
+  async function init() {
+    try {
+      config = await HV.loadConfig();
+    } catch (err) {
+      $('cue-text').textContent = err.message + ' — 로컬 서버(localhost)로 열었는지 확인하세요.';
+      return;
+    }
+    steps = config.steps;
+    steps.forEach((s, i) => { idx[s.code] = i; });
+
+    loadStats();
+    loadState();
+
+    buildSteps();
+    buildNums();
+    buildPreview();
+    bindControls();
+
+    channel = HV.createChannel(onMessage);
+    broadcast();
+    setInterval(broadcast, 2000); // 놓친 메시지가 있어도 관객 화면이 따라오도록
+    setInterval(tick, 250);
+
+    startCamera();
+    checkFiles();
+    render();
+  }
+
+  function step() { return steps[state.stepIndex]; }
+
+  function broadcast() {
+    if (!channel) return;
+    channel.send('state', {
+      step: step().code,
+      receipt: state.receipt,
+      flash: state.flash,
+      flashDone: state.flashDone,
+      rev: state.rev,
+    });
+  }
+
+  function commit() {
+    state.rev += 1;
+    saveState();
+    broadcast();
+    render();
+  }
+
+  /* ---------- 동작 ---------- */
+
+  function goTo(code) {
+    state.stepIndex = idx[code];
+    state.stepStartedAt = Date.now();
+    if (code === 'S1') state.sessionStartedAt = Date.now();
+    else if (state.stepIndex > 0 && state.sessionStartedAt == null) state.sessionStartedAt = Date.now();
+  }
+
+  function next() {
+    const s = step();
+    if (s.code === 'J' || s.view === 'move' || state.stepIndex >= steps.length - 1) return;
+    const target = steps[state.stepIndex + 1];
+    if (!target || target.view === 'move') return; // M은 번호 입력으로만
+    goTo(target.code);
+    commit();
+  }
+
+  function choose(n) {
+    if (step().code !== 'J' || state.choice != null) return;
+    state.choice = n;
+    const human = n === Number(config.answer);
+    stats.total += 1;
+    if (human) stats.human += 1; else stats.nonhuman += 1;
+    saveStats();
+    const move = steps.find((s) => s.view === 'move');
+    goTo(move ? move.code : 'J');
+    commit();
+  }
+
+  function rejudge() {
+    if (state.choice == null) return;
+    const human = state.choice === Number(config.answer);
+    stats.total = Math.max(0, stats.total - 1);
+    if (human) stats.human = Math.max(0, stats.human - 1); else stats.nonhuman = Math.max(0, stats.nonhuman - 1);
+    saveStats();
+    state.choice = null;
+    goTo('J');
+    commit();
+  }
+
+  function toggleFlash() {
+    state.flash = !state.flash;
+    commit();
+  }
+
+  function pressReset() {
+    const now = Date.now();
+    if (now < resetArmedUntil) {
+      resetArmedUntil = 0;
+      clearTimeout(resetTimer);
+      doReset();
+      return;
+    }
+    resetArmedUntil = now + 3000;
+    renderResetButton();
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => { resetArmedUntil = 0; renderResetButton(); }, 3000);
+  }
+
+  function doReset() {
+    // 대기 화면에서 아무것도 진행하지 않았다면 접수번호를 그대로 쓴다
+    const keep = state.stepIndex === 0 && state.choice == null ? state.receipt : null;
+    const rev = state.rev;
+    state = freshState(keep);
+    state.rev = rev;
+    commit();
+  }
+
+  /* ---------- 메시지 ---------- */
+
+  function onMessage(msg) {
+    if (msg.type === 'hello') {
+      broadcast();
+    } else if (msg.type === 'status' && msg.role === 'audience') {
+      lastAudienceStatus = msg;
+      lastAudienceAt = Date.now();
+      renderStatus();
+    } else if (msg.type === 'flashed') {
+      if (!state.flashDone && (!msg.receipt || msg.receipt === state.receipt)) {
+        state.flashDone = true;
+        commit();
+      }
+    }
+  }
+
+  /* ---------- 웹캠 (반전 없이 표시만) ---------- */
+
+  async function startCamera() {
+    if (camStream) camStream.getTracks().forEach((t) => t.stop());
+    camStream = null;
+    window.HVOperatorCamera = null;
+    setCam(false, '카메라 연결 중');
+    try {
+      const stream = await HV.openCamera(config);
+      camStream = stream;
+      window.HVOperatorCamera = stream; // 미리보기(같은 주소의 iframe)가 같이 쓴다
+      const v = $('cam');
+      v.srcObject = stream;
+      v.play().catch(() => {});
+      stream.getVideoTracks().forEach((t) => t.addEventListener('ended', () => setCam(false)));
+      setCam(true);
+    } catch (err) {
+      setCam(false);
+    }
+  }
+
+  function setCam(on, label) {
+    $('cam-off').classList.toggle('hidden', on);
+    $('cam-off').textContent = label || 'CAMERA OFFLINE';
+    renderStatus();
+  }
+
+  function camOn() {
+    return !!(camStream && camStream.getVideoTracks().some((t) => t.readyState === 'live'));
+  }
+
+  function reconnectCamera() {
+    startCamera();
+    if (channel) channel.send('camera-retry');
+  }
+
+  /* ---------- 파일 점검 ---------- */
+
+  async function checkFiles() {
+    const files = [];
+    steps.forEach((s) => HV.videoFiles(config, s).forEach((f) => files.push(f)));
+    files.push(config.beep);
+    const missing = [];
+    await Promise.all(files.map(async (f) => {
+      try {
+        const res = await fetch(f, { method: 'HEAD', cache: 'no-store' });
+        if (!res.ok) missing.push(f.split('/').pop());
+      } catch (e) {
+        missing.push(f.split('/').pop());
+      }
+    }));
+    localMissing = missing.sort();
+    renderStatus();
+  }
+
+  /* ---------- 그리기 ---------- */
+
+  function buildSteps() {
+    const nav = $('steps');
+    nav.innerHTML = '';
+    steps.forEach((s) => {
+      const c = document.createElement('div');
+      c.className = 'chip';
+      c.innerHTML = '<b></b><span></span>';
+      c.querySelector('b').textContent = s.code;
+      c.querySelector('span').textContent = s.name;
+      nav.appendChild(c);
+    });
+  }
+
+  function buildNums() {
+    const box = $('nums');
+    for (let n = 1; n <= 5; n++) {
+      const b = document.createElement('button');
+      b.innerHTML = n + '<small>칸 ' + n + '</small>';
+      b.addEventListener('click', (e) => { e.currentTarget.blur(); choose(n); });
+      box.appendChild(b);
+    }
+  }
+
+  function buildPreview() {
+    const box = $('preview-box');
+    if (config.operator_preview === false) {
+      box.innerHTML = '<div class="preview-off">미리보기 꺼짐 (config.json: operator_preview)</div>';
+      return;
+    }
+    const f = document.createElement('iframe');
+    f.src = 'audience.html?preview=1';
+    f.title = '관객 화면 미리보기';
+    f.tabIndex = -1;
+    box.appendChild(f);
+  }
+
+  function bindControls() {
+    const click = (id, fn) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); fn(); });
+    click('btn-next', next);
+    click('btn-rejudge', rejudge);
+    click('btn-flash', toggleFlash);
+    click('btn-camera', reconnectCamera);
+    click('btn-reset', pressReset);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        next();
+        return;
+      }
+      const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
+      if (m) {
+        e.preventDefault();
+        choose(Number(m[1]));
+      }
+    });
+  }
+
+  function fmt(ms) {
+    if (ms == null || ms < 0) return '00:00';
+    const s = Math.floor(ms / 1000);
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function tick() {
+    const now = Date.now();
+    $('t-step').textContent = fmt(now - state.stepStartedAt);
+    $('t-session').textContent = state.sessionStartedAt ? fmt(now - state.sessionStartedAt) : '00:00';
+    renderStatus();
+  }
+
+  function renderResetButton() {
+    const b = $('btn-reset');
+    const armed = Date.now() < resetArmedUntil;
+    b.classList.toggle('armed', armed);
+    b.textContent = armed ? '한 번 더 누르면 처음부터' : '처음부터';
+  }
+
+  function render() {
+    const s = step();
+
+    // 단계 표시
+    [...$('steps').children].forEach((c, i) => {
+      c.classList.toggle('now', i === state.stepIndex);
+      c.classList.toggle('done', i < state.stepIndex);
+    });
+
+    $('receipt').textContent = state.receipt;
+    $('stat-total').textContent = stats.total;
+    $('stat-human').textContent = stats.human;
+    $('stat-nonhuman').textContent = stats.nonhuman;
+
+    // 큐 카드
+    $('cue-code').textContent = s.code;
+    $('cue-name').textContent = s.name;
+    $('cue-text').textContent = s.cue || '';
+    $('cue-next').textContent = s.next_hint || '';
+
+    const flashStep = steps.find((x) => x.flash);
+    const fl = $('cue-flash');
+    if (!state.flash) {
+      fl.textContent = '섬광 꺼짐 — 시각 검사는 깜빡임 없이 표본 영상만 재생';
+      fl.className = 'cue-flash off';
+    } else if (state.flashDone) {
+      fl.textContent = '섬광 실행됨 (이 관객 1회 완료)';
+      fl.className = 'cue-flash';
+    } else {
+      fl.textContent = '섬광 켜짐 — ' + (flashStep ? flashStep.name : '시각 검사') + ' 중 영상 ' + Number(config.flash_at).toFixed(2) + '초에 1회';
+      fl.className = 'cue-flash';
+    }
+
+    // 버튼
+    const isJ = s.code === 'J';
+    const isMove = s.view === 'move';
+    $('nums').classList.toggle('hidden', !isJ);
+    $('btn-next').classList.toggle('hidden', isJ);
+    $('btn-next').disabled = isMove;
+    $('btn-next').innerHTML = isMove ? '검사 종료 — 판정 확인 후 면접 진행' : '다음 단계 <kbd>Space</kbd>';
+    $('btn-rejudge').disabled = state.choice == null;
+    const fb = $('btn-flash');
+    fb.textContent = state.flash ? '섬광 끄기' : '섬광 꺼짐 (다시 켜기)';
+    fb.classList.toggle('active', !state.flash);
+    renderResetButton();
+
+    // 판정
+    const v = $('verdict');
+    v.classList.remove('human', 'nonhuman');
+    $('v-answer').textContent = config.answer + '번';
+    if (state.choice == null) {
+      $('v-choice').textContent = '—';
+      $('v-title').textContent = '판정 대기';
+      $('v-line').textContent = '인간 판별 단계에서 번호를 입력하면 표시됩니다.';
+    } else {
+      const human = state.choice === Number(config.answer);
+      const vd = human ? config.verdict.human : config.verdict.nonhuman;
+      v.classList.add(human ? 'human' : 'nonhuman');
+      $('v-choice').textContent = state.choice + '번';
+      $('v-title').textContent = vd.title;
+      $('v-line').textContent = '“' + vd.line + '”';
+    }
+
+    tick();
+  }
+
+  function renderStatus() {
+    if (!config) return;
+    const connected = Date.now() - lastAudienceAt < 3500;
+    const link = $('link-pill');
+    link.textContent = connected ? '관객 화면 연결됨' : '관객 화면 연결 안 됨';
+    link.className = 'pill ' + (connected ? 'ok' : 'bad');
+
+    const st = connected ? lastAudienceStatus : null;
+    const opCam = camOn();
+    const audCam = st ? st.camera === 'on' : null;
+    const cam = $('cam-pill');
+    if (opCam && audCam !== false) {
+      cam.textContent = '카메라 연결됨';
+      cam.className = 'pill ok';
+    } else if (st && st.camera === 'pending') {
+      cam.textContent = '카메라 연결 중';
+      cam.className = 'pill warn';
+    } else {
+      cam.textContent = opCam ? '관객 화면 CAMERA OFFLINE' : 'CAMERA OFFLINE';
+      cam.className = 'pill bad';
+    }
+
+    $('audio-pill').classList.toggle('hidden', !(st && st.audio === 'blocked'));
+    $('loading-pill').classList.toggle('hidden', !(st && st.loading));
+
+    const missing = new Set(localMissing);
+    if (st && Array.isArray(st.missing)) st.missing.forEach((m) => missing.add(m));
+    const alert = $('missing-alert');
+    if (missing.size) {
+      alert.textContent = '파일 없음 (' + missing.size + '개): ' + [...missing].sort().join(', ');
+      alert.classList.remove('hidden');
+    } else {
+      alert.classList.add('hidden');
+    }
+  }
+
+  init();
+})();
