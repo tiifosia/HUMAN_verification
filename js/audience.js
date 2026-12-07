@@ -364,6 +364,7 @@
   function onMessage(msg) {
     if (msg.type === 'state') applyState(msg);
     else if (msg.type === 'camera-retry' && ROLE === 'audience') startCamera();
+    else if (msg.type === 'close-audience' && ROLE === 'audience') window.close(); // 운영자가 '관객 화면 다시 열기'를 누름
   }
 
   function applyState(s) {
@@ -398,8 +399,14 @@
       missing,
       camera: camState,
       audio: audioState,
+      fullscreen: isFullscreen(),
       videoTime: activeSet && activeSet[0] ? activeSet[0].currentTime : null,
     });
+  }
+
+  function isFullscreen() {
+    return !!document.fullscreenElement ||
+      (Math.abs(window.innerWidth - screen.width) <= 2 && Math.abs(window.innerHeight - screen.height) <= 2);
   }
 
   /* ---------- 웹캠 (화면에만 표시, 녹화·저장·전송 없음) ---------- */

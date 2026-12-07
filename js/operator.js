@@ -23,6 +23,8 @@
   let resetArmedUntil = 0;
   let resetTimer = 0;
   let camStream = null;
+  let screenDetails = null; // 크롬 창 관리(Window Management) — 게스트 모니터 찾기
+  let openNote = null;      // { text, level } 관객 화면 열기 결과 안내
 
   /* ---------- 저장 ---------- */
 
@@ -100,6 +102,7 @@
 
     startCamera();
     checkFiles();
+    prepareScreens();
     render();
   }
 
@@ -245,6 +248,65 @@
     if (channel) channel.send('camera-retry');
   }
 
+  /* ---------- 관객 화면 열기: 게스트 모니터에 전체 화면으로 ---------- */
+
+  const hasScreenApi = 'getScreenDetails' in window;
+
+  // 이미 '창 관리'를 허용했다면 시작할 때 모니터 목록을 받아 둔다
+  async function prepareScreens() {
+    if (!hasScreenApi) return;
+    try {
+      const p = await navigator.permissions.query({ name: 'window-management' });
+      if (p.state === 'granted') watchScreens(await window.getScreenDetails());
+    } catch (e) { /* 버튼을 누를 때 다시 시도 */ }
+  }
+
+  function watchScreens(sd) {
+    screenDetails = sd;
+    sd.addEventListener('screenschange', renderStatus);
+    renderStatus();
+  }
+
+  // 운영자 창이 떠 있는 화면이 아닌 화면. 여러 개면 내장 화면이 아닌 쪽
+  function guestScreen() {
+    if (!screenDetails) return null;
+    const others = screenDetails.screens.filter((sc) => sc !== screenDetails.currentScreen);
+    return others.find((sc) => !sc.isInternal) || others[0] || null;
+  }
+
+  async function openAudience() {
+    // 열려 있는 관객 화면은 닫고 새로 연다 (멈춘 화면 복구도 이 버튼으로)
+    if (channel) channel.send('close-audience');
+
+    if (hasScreenApi && !screenDetails) {
+      try { watchScreens(await window.getScreenDetails()); } catch (e) { /* 권한 거부 */ }
+    }
+    await new Promise((r) => setTimeout(r, 150));
+
+    const target = guestScreen();
+    let features = 'popup';
+    if (target) {
+      features += ',left=' + target.availLeft + ',top=' + target.availTop +
+        ',width=' + target.availWidth + ',height=' + target.availHeight + ',fullscreen';
+    } else {
+      features += ',width=1280,height=720';
+    }
+    const win = window.open('audience.html', 'hv-audience-' + Date.now(), features);
+
+    if (!win) {
+      openNote = { text: '창이 막혔습니다. 관객 화면 열기를 한 번 더 누르세요', level: 'bad' };
+    } else if (!hasScreenApi) {
+      openNote = { text: '이 브라우저는 모니터 자동 배치가 안 됩니다. 크롬 최신 버전을 쓰세요', level: 'bad' };
+    } else if (!screenDetails) {
+      openNote = { text: "크롬 '창 관리' 권한이 꺼져 있어 이 화면에 열었습니다. 주소창 왼쪽 아이콘에서 허용", level: 'bad' };
+    } else if (!target) {
+      openNote = { text: "게스트 모니터를 찾지 못해 이 화면에 열었습니다. 케이블과 '확장' 모드 확인", level: 'bad' };
+    } else {
+      openNote = null;
+    }
+    renderStatus();
+  }
+
   /* ---------- 파일 점검 ---------- */
 
   async function checkFiles() {
@@ -309,6 +371,7 @@
     click('btn-flash', toggleFlash);
     click('btn-camera', reconnectCamera);
     click('btn-reset', pressReset);
+    click('btn-open', openAudience);
 
     document.addEventListener('keydown', (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -414,11 +477,35 @@
   function renderStatus() {
     if (!config) return;
     const connected = Date.now() - lastAudienceAt < 3500;
-    const link = $('link-pill');
-    link.textContent = connected ? '관객 화면 연결됨' : '관객 화면 연결 안 됨';
-    link.className = 'pill ' + (connected ? 'ok' : 'bad');
-
     const st = connected ? lastAudienceStatus : null;
+    const link = $('link-pill');
+    if (!connected) {
+      link.textContent = '관객 화면 연결 안 됨';
+      link.className = 'pill bad';
+    } else if (st.fullscreen === false) {
+      link.textContent = '관객 화면 연결됨 · 전체 화면 아님';
+      link.className = 'pill warn';
+    } else {
+      link.textContent = '관객 화면 연결됨';
+      link.className = 'pill ok';
+    }
+
+    const open = $('btn-open');
+    open.textContent = connected ? '관객 화면 다시 열기' : '관객 화면 열기';
+    open.classList.toggle('primary', !connected || st.fullscreen === false);
+
+    const sp = $('screen-pill');
+    let note = openNote;
+    if (!note && screenDetails && screenDetails.screens.length < 2) {
+      note = { text: "게스트 모니터 없음 — 케이블과 '확장' 모드 확인", level: 'bad' };
+    }
+    if (note) {
+      sp.textContent = note.text;
+      sp.className = 'pill ' + note.level;
+    } else {
+      sp.className = 'pill hidden';
+    }
+
     const opCam = camOn();
     const audCam = st ? st.camera === 'on' : null;
     const cam = $('cam-pill');

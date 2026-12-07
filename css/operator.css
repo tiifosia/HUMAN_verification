@@ -48,6 +48,19 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); font-family:
 .pill.ok { background: #e3f2e8; color: var(--ok); }
 .pill.bad { background: var(--bad); color: #fff; font-weight: 700; }
 .pill.warn { background: #fbeedd; color: var(--warn); }
+.btn-open {
+  flex: none;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.btn-open.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .head-right { display: flex; align-items: center; gap: 18px; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
 .receipt b { font-size: 17px; color: var(--ink); letter-spacing: 0.05em; margin-left: 4px; font-variant-numeric: tabular-nums; }
 .stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
