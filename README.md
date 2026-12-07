@@ -42,6 +42,16 @@
 > - `창 관리 권한이 꺼져 있어…`: 주소창 왼쪽 아이콘 → 창 관리 허용 후 다시 열기
 > - `전체 화면 아님`: `관객 화면 다시 열기`
 
+### 인터넷 주소 (GitHub Pages)
+
+- 시작 페이지: https://tiifosia.github.io/HUMAN_verification/
+- 운영자 화면: https://tiifosia.github.io/HUMAN_verification/operator.html
+- 관객 화면: https://tiifosia.github.io/HUMAN_verification/audience.html
+
+이 브랜치에 올리면 1–2분 뒤 자동으로 반영됩니다. 서버 없이 크롬으로 바로 열 수 있어 팀원 확인용으로 쓰기 좋습니다. 전시 현장에서는 인터넷이 끊겨도 돌아가도록 `start.command`(로컬)로 실행하세요. 인터넷 주소로 열면 크롬 자동재생 제한 때문에 비프음이 막힐 수 있습니다(운영자 화면에 안내가 뜨면 관객 화면을 한 번 클릭).
+
+> 저장소가 공개라서 이 주소의 파일(영상, `config.json`의 정답 칸 번호 포함)은 누구나 볼 수 있습니다.
+
 ### 그 밖의 실행 방법
 
 - **Windows**: `start.bat` 더블클릭. 나머지는 같습니다.
@@ -162,6 +172,7 @@ J_number_1.mp4 … J_number_5.mp4
 ## 폴더 구조
 
 ```
+index.html           시작 페이지 (운영자·관객 화면 링크)
 audience.html        관객 화면
 operator.html        운영자 화면
 config.json          단계 순서, 문구, 깜빡임 시점, 정답 칸 번호

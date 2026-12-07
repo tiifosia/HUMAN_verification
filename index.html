@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HUMAN VERIFICATION</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      color: #161616;
+      font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      padding: 40px 24px;
+    }
+    main { width: 100%; max-width: 640px; }
+    .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 40px; }
+    .mark { width: 28px; height: 28px; border: 2px solid #161616; position: relative; flex: none; }
+    .mark::after { content: ''; position: absolute; left: 7px; top: 7px; width: 10px; height: 10px; background: #161616; }
+    h1 { font-size: 22px; letter-spacing: 0.14em; }
+    .links { display: grid; gap: 12px; margin-bottom: 36px; }
+    a.card {
+      display: block;
+      padding: 20px 22px;
+      border: 1px solid #d6d6d6;
+      border-radius: 10px;
+      color: inherit;
+      text-decoration: none;
+    }
+    a.card:hover { border-color: #161616; }
+    a.card.primary { background: #1f4fd1; border-color: #1f4fd1; color: #fff; }
+    a.card b { display: block; font-size: 20px; margin-bottom: 4px; }
+    a.card span { font-size: 14px; opacity: 0.8; }
+    ol { padding-left: 20px; font-size: 15px; line-height: 1.8; color: #4a4a4a; }
+    p.note { margin-top: 20px; font-size: 13px; color: #8a8a8a; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand"><span class="mark" aria-hidden="true"></span><h1>HUMAN VERIFICATION</h1></div>
+
+    <div class="links">
+      <a class="card primary" href="operator.html">
+        <b>운영자 화면</b>
+        <span>맥북(호스트) 화면에서 엽니다. 관객 화면은 여기서 '관객 화면 열기'로 띄웁니다.</span>
+      </a>
+      <a class="card" href="audience.html">
+        <b>관객 화면</b>
+        <span>버튼이 안 될 때만 직접 엽니다. 운영자 화면과 같은 크롬에서 열어야 연동됩니다.</span>
+      </a>
+    </div>
+
+    <ol>
+      <li>크롬에서 운영자 화면을 엽니다.</li>
+      <li>카메라 권한을 허용합니다.</li>
+      <li>'관객 화면 열기'를 누르고 창 관리 권한을 허용하면 게스트 모니터에 관객 화면이 전체 화면으로 뜹니다.</li>
+    </ol>
+    <p class="note">웹캠 영상은 화면에만 표시하며 녹화·저장·전송하지 않습니다. 전시 현장에서는 인터넷이 끊겨도 돌아가도록 노트북에서 start.command로 실행하는 것을 권장합니다.</p>
+  </main>
+</body>
+</html>
