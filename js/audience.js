@@ -57,6 +57,7 @@
     fillTexts();
     buildGrid();
     setupAudio();
+    setupVoice();
     startCamera();
 
     channel = HV.createChannel(onMessage);
@@ -290,13 +291,15 @@
     issueTimers = [];
   }
 
-  function renderStep(code) {
+  // announce: 운영자가 방금 단계를 넘긴 경우에만 true (새로 열린 창의 복원 때는 말하지 않음)
+  function renderStep(code, announce) {
     const step = byCode[code];
     if (!step) return;
     currentCode = code;
 
     clearIssue();
     stopAll();
+    stopSpeech();
 
     document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
     const grid = $('view-grid');
@@ -310,13 +313,14 @@
       setReceiptVisible(false);
     } else if (step.view === 'connect') {
       $('view-connect').classList.add('active');
-      runIssue(step);
+      runIssue(step, announce); // 접수번호 발급이 끝나고 지시문이 뜰 때 말한다
     } else if (step.view === 'grid') {
       grid.classList.add('active');
       setInstruction(step.instruction);
       setReceiptVisible(true);
       showSet(code);
       playSet(code);
+      if (announce) scheduleSpeak(code);
     } else if (step.view === 'move') {
       grid.classList.add('active', 'moved');
       // 마지막 격자 단계(인간 판별) 영상을 멈춘 채 흐리게
@@ -328,10 +332,11 @@
       $('move-msg').textContent = step.instruction;
       setInstruction('');
       setReceiptVisible(true);
+      if (announce) scheduleSpeak(code);
     }
   }
 
-  function runIssue(step) {
+  function runIssue(step, announce) {
     issueDone = false;
     setReceiptVisible(false);
     setInstruction('');
@@ -356,6 +361,7 @@
       issueDone = true;
       setReceiptVisible(true);
       setInstruction(step.instruction);
+      if (announce) speak(step.code);
     }, 1900 + chars.length * 90);
   }
 
@@ -364,6 +370,7 @@
   function onMessage(msg) {
     if (msg.type === 'state') applyState(msg);
     else if (msg.type === 'camera-retry' && ROLE === 'audience') startCamera();
+    else if (msg.type === 'speak' && ROLE === 'audience' && (!msg.step || msg.step === currentCode)) speak(currentCode); // 안내 다시 듣기
     else if (msg.type === 'close-audience' && ROLE === 'audience') window.close(); // 운영자가 '관객 화면 다시 열기'를 누름
   }
 
@@ -377,7 +384,7 @@
       const changed = gotFirstState && s.step !== currentCode;
       gotFirstState = true;
       if (changed && s.step !== 'S0') beep();
-      renderStep(s.step);
+      renderStep(s.step, changed);
     } else if (prevReceipt !== receipt) {
       // 같은 단계에서 접수번호만 바뀐 경우 (예: 처음부터)
       const step = byCode[currentCode];
@@ -400,6 +407,8 @@
       camera: camState,
       audio: audioState,
       fullscreen: isFullscreen(),
+      speaking,
+      voice: voiceSource(currentCode),
       videoTime: activeSet && activeSet[0] ? activeSet[0].currentTime : null,
     });
   }
@@ -449,6 +458,123 @@
       if (v.srcObject) v.srcObject = null;
       setCamState('offline');
     }
+  }
+
+  /* ---------- 안내 음성 (TTS) ----------
+   * 단계가 바뀌면 비프음 뒤에 지시문을 읽는다. 운영자의 '안내 다시 듣기'로 다시 읽는다.
+   * assets/voice/{단계 코드}.mp3 (또는 .wav) 파일이 있으면 그 파일을, 없으면 크롬 내장 한국어 음성을 쓴다.
+   */
+
+  const voiceFiles = {};   // 단계 코드 → <audio>
+  let ttsVoice = null;     // 고른 크롬 음성
+  let utterance = null;    // 크롬이 말하는 도중 사라지지 않도록 잡아 둔다
+  let speaking = false;
+  let speakTimer = 0;
+
+  function tts() { return config.tts || {}; }
+  function ttsOn() { return ROLE === 'audience' && tts().enabled !== false; }
+  function speechText(step) {
+    if (!step) return '';
+    return (step.speech != null ? step.speech : step.instruction) || '';
+  }
+
+  function setupVoice() {
+    if (!ttsOn()) return;
+    const dir = tts().voice_dir || 'assets/voice/';
+    console.info('[HV] 안내 음성 파일(' + dir + '{단계}.mp3/.wav)을 찾습니다. 404는 그 파일이 없다는 뜻이며, 그 단계는 크롬 음성으로 읽습니다.');
+    steps.filter((st) => speechText(st)).forEach(async (st) => {
+      for (const ext of ['mp3', 'wav']) {
+        const src = dir + st.code + '.' + ext;
+        try {
+          const res = await fetch(src, { method: 'HEAD', cache: 'no-store' });
+          if (!res.ok) continue;
+          const a = new Audio(src);
+          a.preload = 'auto';
+          a.addEventListener('ended', () => setSpeaking(false));
+          a.addEventListener('pause', () => setSpeaking(false));
+          voiceFiles[st.code] = a;
+          return;
+        } catch (e) { /* 파일 없음: 크롬 음성 사용 */ }
+      }
+    });
+    if ('speechSynthesis' in window) {
+      pickVoice();
+      speechSynthesis.addEventListener('voiceschanged', pickVoice);
+    }
+    window.addEventListener('pagehide', stopSpeech);
+  }
+
+  // config.tts.voice 에 이름 일부(예: "Yuna")를 적으면 그 음성. 비우면 한국어 음성 중 인터넷이 필요 없는 것 먼저
+  function pickVoice() {
+    const all = speechSynthesis.getVoices();
+    const lang = (tts().lang || 'ko-KR').toLowerCase();
+    const want = (tts().voice || '').trim().toLowerCase();
+    const ko = all.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang.slice(0, 2)));
+    ttsVoice = (want && all.find((v) => v.name.toLowerCase().includes(want))) ||
+      ko.find((v) => v.localService) || ko[0] || null;
+  }
+
+  function voiceSource(code) {
+    const step = byCode[code];
+    if (!ttsOn() || !speechText(step)) return null;
+    if (voiceFiles[code]) return '음성 파일';
+    if (!('speechSynthesis' in window)) return '없음';
+    return ttsVoice ? ttsVoice.name : '없음';
+  }
+
+  function setSpeaking(v) {
+    if (speaking === v) return;
+    speaking = v;
+    sendStatus();
+  }
+
+  function stopSpeech() {
+    clearTimeout(speakTimer);
+    Object.values(voiceFiles).forEach((a) => { if (!a.paused) a.pause(); });
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    utterance = null;
+    setSpeaking(false);
+  }
+
+  function scheduleSpeak(code) {
+    clearTimeout(speakTimer);
+    speakTimer = setTimeout(() => speak(code), tts().delay_ms == null ? 500 : tts().delay_ms);
+  }
+
+  function speak(code) {
+    if (!ttsOn()) return;
+    const text = speechText(byCode[code]);
+    stopSpeech();
+    if (!text) return;
+    const volume = Math.min(1, Math.max(0, tts().volume == null ? 1 : tts().volume));
+
+    const file = voiceFiles[code];
+    if (file) {
+      file.currentTime = 0;
+      file.volume = volume;
+      file.play().then(() => setSpeaking(true)).catch(() => { audioState = 'blocked'; setSpeaking(false); });
+      return;
+    }
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = tts().lang || 'ko-KR';
+    if (ttsVoice) u.voice = ttsVoice;
+    u.rate = tts().rate || 1;
+    u.pitch = tts().pitch || 1;
+    u.volume = volume;
+    u.onstart = () => setSpeaking(true);
+    u.onend = () => { if (utterance === u) setSpeaking(false); };
+    u.onerror = (e) => {
+      if (e.error === 'not-allowed') audioState = 'blocked';
+      if (utterance === u) setSpeaking(false);
+    };
+    utterance = u;
+    // 크롬은 cancel() 직후의 speak()를 가끔 버리므로 잠깐 띄운다
+    setTimeout(() => {
+      if (utterance !== u) return;
+      speechSynthesis.resume();
+      speechSynthesis.speak(u);
+    }, 80);
   }
 
   /* ---------- 비프음 ---------- */

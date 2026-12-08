@@ -167,6 +167,17 @@
     commit();
   }
 
+  // 관객이 안내를 잘 따라 하지 않을 때: 관객 화면에서 지금 단계의 안내 음성을 다시 재생
+  function replayVoice() {
+    if (!speechTextOf(step()) || (config.tts && config.tts.enabled === false)) return;
+    if (channel) channel.send('speak', { step: step().code });
+  }
+
+  function speechTextOf(st) {
+    if (!st) return '';
+    return (st.speech != null ? st.speech : st.instruction) || '';
+  }
+
   function toggleFlash() {
     state.flash = !state.flash;
     commit();
@@ -372,12 +383,18 @@
     click('btn-camera', reconnectCamera);
     click('btn-reset', pressReset);
     click('btn-open', openAudience);
+    click('btn-speak', replayVoice);
 
     document.addEventListener('keydown', (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.code === 'Space') {
         e.preventDefault();
         next();
+        return;
+      }
+      if (e.code === 'KeyR') {
+        e.preventDefault();
+        replayVoice();
         return;
       }
       const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
@@ -427,6 +444,11 @@
     $('cue-name').textContent = s.name;
     $('cue-text').textContent = s.cue || '';
     $('cue-next').textContent = s.next_hint || '';
+    const say = speechTextOf(s);
+    const ttsOff = config.tts && config.tts.enabled === false;
+    $('cue-say').classList.toggle('hidden', !say || ttsOff);
+    $('cue-say-text').textContent = say ? '“' + say + '”' : '';
+    $('cue-say-text').dataset.src = ''; // 음성 이름은 renderStatus가 다시 붙인다
 
     const flashStep = steps.find((x) => x.flash);
     const fl = $('cue-flash');
@@ -521,6 +543,28 @@
     }
 
     $('audio-pill').classList.toggle('hidden', !(st && st.audio === 'blocked'));
+
+    // 안내 음성
+    const cur = step();
+    const canSpeak = !!speechTextOf(cur) && !(config.tts && config.tts.enabled === false);
+    const spk = $('btn-speak');
+    const speakingNow = !!(st && st.speaking);
+    spk.disabled = !canSpeak || !connected;
+    spk.classList.toggle('speaking', speakingNow && canSpeak);
+    const spkLabel = speakingNow && canSpeak ? '안내 재생 중' : '안내 다시 듣기';
+    if (spk.dataset.label !== spkLabel) { // 누르는 도중 버튼 내용이 바뀌지 않도록 바뀔 때만 다시 쓴다
+      spk.dataset.label = spkLabel;
+      spk.innerHTML = spkLabel + ' <kbd>R</kbd>';
+    }
+    $('voice-pill').classList.toggle('hidden', !(st && canSpeak && st.voice === '없음'));
+    const src = st && st.voice ? st.voice : '';
+    const sayText = $('cue-say-text');
+    if (canSpeak && sayText.dataset.src !== src) {
+      sayText.dataset.src = src;
+      sayText.innerHTML = '';
+      sayText.append('“' + speechTextOf(cur) + '”');
+      if (src) { const sm = document.createElement('small'); sm.textContent = src; sayText.appendChild(sm); }
+    }
     $('loading-pill').classList.toggle('hidden', !(st && st.loading));
 
     const missing = new Set(localMissing);

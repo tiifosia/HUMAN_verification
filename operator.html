@@ -17,6 +17,7 @@
         <span class="pill warn hidden" id="audio-pill">관객 화면 소리 차단됨 — 관객 화면을 한 번 클릭</span>
         <span class="pill warn hidden" id="loading-pill">관객 화면 영상 불러오는 중</span>
         <span class="pill warn hidden" id="screen-pill"></span>
+        <span class="pill warn hidden" id="voice-pill">관객 화면 한국어 음성 없음 — 음성 파일을 넣거나 맥 한국어 음성 확인</span>
       </div>
       <button class="btn-open" id="btn-open">관객 화면 열기</button>
       <div class="head-right">
@@ -55,6 +56,7 @@
           </div>
         </div>
         <div class="cue-text" id="cue-text"></div>
+        <div class="cue-say" id="cue-say"><span>안내 음성</span><span id="cue-say-text"></span></div>
         <div class="cue-next"><span>다음</span><span id="cue-next"></span></div>
         <div class="cue-flash" id="cue-flash"></div>
       </section>
@@ -76,6 +78,7 @@
         <div class="nums hidden" id="nums"></div>
       </div>
       <div class="secondary">
+        <button class="btn-small btn-speak" id="btn-speak">안내 다시 듣기 <kbd>R</kbd></button>
         <button class="btn-small" id="btn-rejudge">판별 다시</button>
         <button class="btn-small" id="btn-flash">섬광 끄기</button>
         <button class="btn-small" id="btn-camera">카메라 다시 연결</button>

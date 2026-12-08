@@ -14,6 +14,20 @@
   "operator_preview": true,
   "camera_label": "",
 
+  "tts": {
+    "_설명": "단계가 바뀌면 비프음 뒤에 지시문(steps[].instruction)을 읽습니다. 다르게 읽히게 하려면 그 단계에 \"speech\": \"읽을 문장\"을 넣으세요. assets/voice/{단계 코드}.mp3(또는 .wav)가 있으면 크롬 음성 대신 그 파일을 재생합니다.",
+    "enabled": true,
+    "voice": "",
+    "_voice": "쓸 크롬 음성 이름 일부 (예: \"Yuna\"). 비우면 한국어 음성 중 인터넷이 필요 없는 것을 먼저 고릅니다.",
+    "lang": "ko-KR",
+    "rate": 0.95,
+    "pitch": 1.0,
+    "volume": 1.0,
+    "delay_ms": 500,
+    "_delay_ms": "비프음이 끝나고 음성이 시작되기까지의 간격(밀리초)",
+    "voice_dir": "assets/voice/"
+  },
+
   "texts": {
     "system_name": "HUMAN VERIFICATION SYSTEM",
     "receipt_label": "접수번호",
