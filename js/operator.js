@@ -450,16 +450,20 @@
     $('cue-say-text').textContent = say ? '“' + say + '”' : '';
     $('cue-say-text').dataset.src = ''; // 음성 이름은 renderStatus가 다시 붙인다
 
+    // 섬광을 쓰는 단계("flash": true)가 없으면 섬광 표시와 '섬광 끄기' 버튼을 숨긴다
     const flashStep = steps.find((x) => x.flash);
     const fl = $('cue-flash');
-    if (!state.flash) {
-      fl.textContent = '섬광 꺼짐 — 시각 검사는 깜빡임 없이 표본 영상만 재생';
+    if (!flashStep) {
+      fl.textContent = '';
+      fl.className = 'cue-flash hidden';
+    } else if (!state.flash) {
+      fl.textContent = '섬광 꺼짐 — ' + flashStep.name + '은 깜빡임 없이 표본 영상만 재생';
       fl.className = 'cue-flash off';
     } else if (state.flashDone) {
       fl.textContent = '섬광 실행됨 (이 관객 1회 완료)';
       fl.className = 'cue-flash';
     } else {
-      fl.textContent = '섬광 켜짐 — ' + (flashStep ? flashStep.name : '시각 검사') + ' 중 영상 ' + Number(config.flash_at).toFixed(2) + '초에 1회';
+      fl.textContent = '섬광 켜짐 — ' + flashStep.name + ' 중 영상 ' + Number(config.flash_at).toFixed(2) + '초에 1회';
       fl.className = 'cue-flash';
     }
 
@@ -474,6 +478,8 @@
     const fb = $('btn-flash');
     fb.textContent = state.flash ? '섬광 끄기' : '섬광 꺼짐 (다시 켜기)';
     fb.classList.toggle('active', !state.flash);
+    fb.classList.toggle('hidden', !flashStep);
+    $('btn-reset').parentElement.classList.toggle('no-flash', !flashStep);
     renderResetButton();
 
     // 판정

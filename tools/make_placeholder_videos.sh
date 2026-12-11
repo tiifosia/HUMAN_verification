@@ -11,14 +11,13 @@ mkdir -p "$OUT"
 
 # 단계 코드 / 파일 내용 / 화면 설명
 STEPS=(
-  "T1|smile|표정 검사 · 웃기"
-  "T2|flash|시각 검사 · 눈 감았다 뜨기"
+  "T1|smile|표정 검사 1 · 웃기"
+  "T2|sad|표정 검사 2 · 슬픈 표정"
   "T3|yawn|전염 검사 · 하품"
   "T4|sour|미각 검사 · 신 사탕"
   "J|number|인간 판별"
 )
 COLORS=("0xd6dbe0" "0xdcd8d2" "0xd3dbd5" "0xddd5da" "0xd8d8de")
-FLASH_AT="2.40"
 
 for s in "${STEPS[@]}"; do
   IFS='|' read -r CODE NAME DESC <<<"$s"
@@ -34,10 +33,6 @@ for s in "${STEPS[@]}"; do
     VF+=",drawtext=fontfile=${FONT}:text='임시 영상 · 칸 ${n}':fontsize=40:fontcolor=0x666666:x=(w-tw)/2:y=(h-th)/2+120"
     VF+=",drawtext=fontfile=${FONT}:text='%{eif\:t\:d}.%{eif\:mod(t*100\,100)\:d\:2}s':fontsize=64:fontcolor=0x111111:x=(w-tw)/2:y=h-260"
     VF+=",drawbox=x=90:y=ih-140:w=900:h=24:color=0x999999@1:t=fill"
-    if [ "$CODE" = "T2" ]; then
-      VF+=",drawbox=x=0:y=0:w=iw:h=ih:color=0x222222@1:t=40:enable='between(t,${FLASH_AT},${FLASH_AT}+0.6)'"
-      VF+=",drawtext=fontfile=${FONT}:text='섬광 반응 (flash_at ${FLASH_AT})':fontsize=56:fontcolor=0xb00020:x=(w-tw)/2:y=260:enable='between(t,${FLASH_AT},${FLASH_AT}+0.6)'"
-    fi
     ffmpeg -hide_banner -loglevel error -y \
       -f lavfi -i "color=c=${COLOR}:s=1080x1350:r=30:d=6" \
       -f lavfi -i "color=c=0x222222:s=40x24:r=30:d=6" \

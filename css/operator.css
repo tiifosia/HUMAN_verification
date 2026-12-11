@@ -216,10 +216,11 @@ kbd {
 }
 .nums button small { display: block; font-size: 12px; font-weight: 500; opacity: 0.7; margin-top: 2px; }
 .secondary { display: grid; grid-template-columns: 1.25fr 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; }
-.btn-speak { grid-row: span 2; border-color: var(--accent); color: var(--accent); font-weight: 700; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-.btn-speak kbd { border-color: var(--accent); color: var(--accent); }
-.btn-speak.speaking { background: var(--accent); color: #fff; }
-.btn-speak.speaking kbd { border-color: rgba(255,255,255,0.7); color: #fff; }
+.secondary.no-flash #btn-reset { grid-column: 2 / span 2; }
+.btn-small.btn-speak { grid-row: span 2; border-color: var(--accent); color: var(--accent); font-weight: 700; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.btn-small.btn-speak kbd { border-color: var(--accent); color: var(--accent); }
+.btn-small.btn-speak.speaking { background: var(--accent); color: #fff; }
+.btn-small.btn-speak.speaking kbd { border-color: rgba(255,255,255,0.7); color: #fff; }
 .btn-small {
   border-radius: 8px;
   background: var(--panel);
