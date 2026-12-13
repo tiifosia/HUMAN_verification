@@ -1,6 +1,7 @@
 /* 운영자 화면. 상태의 주인: 단계를 넘기고 관객 화면에 state를 보낸다.
  * 관객이 고른 번호·정답 여부는 이 화면 안에만 두고 관객 화면으로 보내지 않는다.
  * 기록은 오늘 관객 수와 HUMAN / NON-HUMAN 횟수만 브라우저 저장소에 숫자로 남긴다.
+ * 행동 검사 기록(반응 확인/없음, 메모)은 지금 관객 것만 두고 '처음부터'를 누르면 지운다.
  */
 (function () {
   'use strict';
@@ -14,7 +15,7 @@
   let steps = [];
   let idx = {};
 
-  let state = null; // { date, stepIndex, receipt, flash, flashDone, choice, stepStartedAt, sessionStartedAt, rev }
+  let state = null; // { date, stepIndex, receipt, flash, flashDone, choice, record, memo, stepStartedAt, sessionStartedAt, rev }
   let stats = null; // { date, seq, total, human, nonhuman }
 
   let lastAudienceStatus = null;
@@ -58,6 +59,8 @@
       flash: true,
       flashDone: false,
       choice: null,
+      record: {},  // { T1: 'yes' | 'no' } — 관객 화면으로 보내지 않음
+      memo: '',
       stepStartedAt: Date.now(),
       sessionStartedAt: null,
       rev: 0,
@@ -68,6 +71,8 @@
     const s = loadJSON(STATE_KEY);
     if (s && s.date === HV.todayKey() && typeof s.stepIndex === 'number' && s.stepIndex < steps.length) {
       state = s;
+      if (!state.record || typeof state.record !== 'object') state.record = {};
+      if (typeof state.memo !== 'string') state.memo = '';
     } else {
       state = freshState();
     }
@@ -92,6 +97,7 @@
 
     buildSteps();
     buildNums();
+    buildRecord();
     buildPreview();
     bindControls();
 
@@ -165,6 +171,33 @@
     state.choice = null;
     goTo('J');
     commit();
+  }
+
+  /* ---------- 행동 검사 기록 ---------- */
+
+  function rec() { return config.record || {}; }
+  function recTests() { return (rec().tests || []).filter((c) => c in idx); }
+
+  // 같은 버튼을 다시 누르면 선택 취소
+  function mark(code, value) {
+    state.record[code] = state.record[code] === value ? null : value;
+    saveState();
+    render();
+  }
+
+  let memoTimer = 0;
+  function onMemoInput() {
+    state.memo = $('memo').value;
+    clearTimeout(memoTimer);
+    memoTimer = setTimeout(saveState, 300);
+  }
+
+  // 대본 ③: 모두 '반응 확인'이면 all, 하나라도 '반응 없음'이면 some, 고르지 않은 검사가 있으면 null
+  function overallResult() {
+    const vals = recTests().map((c) => state.record[c]);
+    if (vals.some((v) => v === 'no')) return 'some';
+    if (vals.length && vals.every((v) => v === 'yes')) return 'all';
+    return null;
   }
 
   // 관객이 안내를 잘 따라 하지 않을 때: 관객 화면에서 지금 단계의 안내 음성을 다시 재생
@@ -362,6 +395,35 @@
     }
   }
 
+  function buildRecord() {
+    const box = $('rec-rows');
+    box.innerHTML = '';
+    recTests().forEach((code) => {
+      const row = document.createElement('div');
+      row.className = 'rec-row';
+      row.dataset.code = code;
+      const name = document.createElement('div');
+      name.className = 'rec-name';
+      name.innerHTML = '<b></b><span></span>';
+      name.querySelector('b').textContent = code;
+      name.querySelector('span').textContent = steps[idx[code]].name;
+      row.appendChild(name);
+      [['yes', rec().yes || '반응 확인'], ['no', rec().no || '반응 없음']].forEach(([val, label]) => {
+        const b = document.createElement('button');
+        b.className = 'rec-btn ' + val;
+        b.dataset.val = val;
+        b.textContent = label;
+        b.addEventListener('click', (e) => { e.currentTarget.blur(); mark(code, val); });
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+    });
+    const memo = $('memo');
+    memo.addEventListener('input', onMemoInput);
+    memo.addEventListener('blur', saveState);
+    memo.addEventListener('keydown', (e) => { if (e.key === 'Escape') memo.blur(); });
+  }
+
   function buildPreview() {
     const box = $('preview-box');
     if (config.operator_preview === false) {
@@ -387,6 +449,7 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.target && e.target.closest && e.target.closest('textarea, input')) return; // 메모 입력 중에는 단축키 끔
       if (e.code === 'Space') {
         e.preventDefault();
         next();
@@ -482,6 +545,8 @@
     $('btn-reset').parentElement.classList.toggle('no-flash', !flashStep);
     renderResetButton();
 
+    renderRecord(s);
+
     // 판정
     const v = $('verdict');
     v.classList.remove('human', 'nonhuman');
@@ -498,8 +563,60 @@
       $('v-title').textContent = vd.title;
       $('v-line').textContent = '“' + vd.line + '”';
     }
+    $('cue-verdict').classList.toggle('hidden', !(isMove && state.choice != null));
 
     tick();
+  }
+
+  function renderRecord(s) {
+    [...$('rec-rows').children].forEach((row) => {
+      const code = row.dataset.code;
+      const val = state.record[code] || null;
+      row.classList.toggle('now', code === s.code);
+      row.classList.toggle('set', !!val);
+      row.querySelectorAll('.rec-btn').forEach((b) => b.classList.toggle('on', b.dataset.val === val));
+    });
+    const memo = $('memo');
+    if (document.activeElement !== memo && memo.value !== state.memo) memo.value = state.memo;
+
+    // 이동(M) 단계: 큐 카드에 대본 ③을 완성해 보여 준다
+    const isMove = s.view === 'move';
+    const box = $('cue-script');
+    const showScript = isMove && recTests().length > 0;
+    box.classList.toggle('hidden', !showScript);
+    $('cue-text').classList.toggle('hidden', showScript); // 이동 단계에서는 대본이 큐 문구를 대신한다
+    $('cue-next').parentElement.classList.toggle('hidden', !s.next_hint);
+    if (!isMove) return;
+    const r = rec();
+    const em = (text, cls) => { const e = document.createElement('em'); e.className = cls; e.textContent = text; return e; };
+    const p = (cls) => { const e = document.createElement('p'); if (cls) e.className = cls; return e; };
+    box.innerHTML = '';
+    const title = p('script-title');
+    title.textContent = r.script_title || '대본 ③ 행동 검사 결과 확인';
+    box.appendChild(title);
+    const intro = p();
+    intro.textContent = r.script_intro || '';
+    box.appendChild(intro);
+    const lines = document.createElement('div');
+    lines.className = 'script-lines';
+    recTests().forEach((code) => {
+      const val = state.record[code];
+      const line = p();
+      line.append(steps[idx[code]].name + '. ');
+      if (val) line.append(em(val === 'yes' ? (r.yes || '반응 확인') : (r.no || '반응 없음'), val));
+      else line.append(em('선택 안 함', 'unset'));
+      line.append('.');
+      lines.appendChild(line);
+    });
+    box.appendChild(lines);
+    const res = overallResult();
+    const outro = p();
+    const parts = (r.script_outro || '{result}').split('{result}');
+    outro.append(parts[0]);
+    outro.append(res ? em(res === 'all' ? (r.all || '모두') : (r.some || '일부'), res === 'all' ? 'yes' : 'no')
+      : em((r.all || '모두') + ' / ' + (r.some || '일부'), 'unset'));
+    outro.append(parts.slice(1).join('{result}'));
+    box.appendChild(outro);
   }
 
   function renderStatus() {

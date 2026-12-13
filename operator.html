@@ -56,19 +56,22 @@
           </div>
         </div>
         <div class="cue-text" id="cue-text"></div>
+        <div class="cue-script hidden" id="cue-script"></div>
+        <div class="cue-verdict hidden" id="cue-verdict"><span>판정 대사</span><span id="v-line"></span></div>
         <div class="cue-say" id="cue-say"><span>안내 음성</span><span id="cue-say-text"></span></div>
         <div class="cue-next"><span>다음</span><span id="cue-next"></span></div>
         <div class="cue-flash" id="cue-flash"></div>
       </section>
 
       <section class="panel verdict" id="verdict">
-        <div class="panel-label">판별 결과 <small>관객에게 보이지 않음</small></div>
-        <div class="verdict-rows">
+        <div class="panel-label">행동 검사 기록 <small>관객에게 보이지 않음 · 관객이 바뀌면 지워짐</small></div>
+        <div class="verdict-strip">
           <div class="vrow"><span>관객 선택</span><b id="v-choice">—</b></div>
           <div class="vrow"><span>정답</span><b id="v-answer">—</b></div>
+          <div class="verdict-title" id="v-title">판정 대기</div>
         </div>
-        <div class="verdict-title" id="v-title">판정 대기</div>
-        <div class="verdict-line" id="v-line">인간 판별 단계에서 번호를 입력하면 표시됩니다.</div>
+        <div class="rec-rows" id="rec-rows"></div>
+        <textarea class="memo" id="memo" placeholder="특이사항 메모 (예: 하품을 참는 듯함, 사탕을 거부함)" spellcheck="false"></textarea>
       </section>
     </main>
 
