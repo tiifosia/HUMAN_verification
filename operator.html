@@ -21,7 +21,15 @@
       </div>
       <button class="btn-open" id="btn-open">관객 화면 열기</button>
       <div class="head-right">
-        <div class="receipt">접수번호 <b id="receipt">—</b></div>
+        <div class="receipt">접수번호 <button class="receipt-btn" id="receipt" type="button">—</button>
+          <div class="receipt-edit hidden" id="receipt-edit">
+            <div class="re-title">접수번호 끝 번호 바꾸기</div>
+            <div class="re-row"><span id="re-prefix">HV-0000-</span><input id="re-num" type="text" inputmode="numeric" maxlength="2" autocomplete="off"></div>
+            <label class="re-check"><input type="checkbox" id="re-stats" checked> 오늘 집계(관객 수 · HUMAN · NON-HUMAN)도 0으로</label>
+            <div class="re-note" id="re-note">1–99. 다음 관객은 이 번호 +1부터 받습니다.</div>
+            <div class="re-btns"><button type="button" id="re-cancel">취소</button><button type="button" id="re-ok">바꾸기</button></div>
+          </div>
+        </div>
         <div class="stats" title="오늘 진행 기록 (이 브라우저에만 저장)">
           오늘 <b id="stat-total">0</b>명 · HUMAN <b id="stat-human">0</b> · NON-HUMAN <b id="stat-nonhuman">0</b>
         </div>

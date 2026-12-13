@@ -173,6 +173,68 @@
     commit();
   }
 
+  /* ---------- 접수번호 끝 번호 직접 바꾸기 (대기 S0에서만) ---------- */
+
+  function canEditReceipt() { return state.stepIndex === 0; }
+
+  function receiptPrefix() {
+    const r = HV.formatReceipt(config, 0);
+    return r.slice(0, r.length - 2);
+  }
+
+  function openReceiptEdit() {
+    if (!canEditReceipt()) return;
+    const box = $('receipt-edit');
+    $('re-prefix').textContent = receiptPrefix();
+    const cur = /(\d+)$/.exec(state.receipt);
+    $('re-num').value = cur ? cur[1] : '';
+    $('re-stats').checked = true;
+    $('re-note').textContent = '1–99. 다음 관객은 이 번호 +1부터 받습니다.';
+    $('re-note').classList.remove('bad');
+    box.classList.remove('hidden');
+    $('re-num').focus();
+    $('re-num').select();
+  }
+
+  function closeReceiptEdit() { $('receipt-edit').classList.add('hidden'); }
+
+  function applyReceiptEdit() {
+    const n = Number($('re-num').value.trim());
+    if (!Number.isInteger(n) || n < 1 || n > 99) {
+      $('re-note').textContent = '1부터 99 사이 숫자를 넣으세요.';
+      $('re-note').classList.add('bad');
+      $('re-num').focus();
+      return;
+    }
+    if (!canEditReceipt()) { closeReceiptEdit(); return; }
+    const today = HV.todayKey();
+    if (stats.date !== today) stats = { date: today, seq: 0, total: 0, human: 0, nonhuman: 0 };
+    stats.seq = n;
+    if ($('re-stats').checked) { stats.total = 0; stats.human = 0; stats.nonhuman = 0; }
+    saveStats();
+    state.receipt = HV.formatReceipt(config, n);
+    closeReceiptEdit();
+    commit();
+  }
+
+  function bindReceiptEdit() {
+    $('receipt').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      if ($('receipt-edit').classList.contains('hidden')) openReceiptEdit(); else closeReceiptEdit();
+    });
+    $('re-ok').addEventListener('click', applyReceiptEdit);
+    $('re-cancel').addEventListener('click', closeReceiptEdit);
+    $('re-num').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 2); });
+    $('re-num').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); applyReceiptEdit(); }
+      if (e.key === 'Escape') { e.preventDefault(); closeReceiptEdit(); }
+    });
+    document.addEventListener('mousedown', (e) => {
+      const box = $('receipt-edit');
+      if (!box.classList.contains('hidden') && !box.contains(e.target) && e.target !== $('receipt')) closeReceiptEdit();
+    });
+  }
+
   /* ---------- 행동 검사 기록 ---------- */
 
   function rec() { return config.record || {}; }
@@ -446,6 +508,7 @@
     click('btn-reset', pressReset);
     click('btn-open', openAudience);
     click('btn-speak', replayVoice);
+    bindReceiptEdit();
 
     document.addEventListener('keydown', (e) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -498,6 +561,10 @@
     });
 
     $('receipt').textContent = state.receipt;
+    const editable = canEditReceipt();
+    $('receipt').classList.toggle('editable', editable);
+    $('receipt').title = editable ? '눌러서 끝 번호 바꾸기 (대기 단계에서만)' : '대기(S0) 단계에서만 바꿀 수 있습니다';
+    if (!editable) closeReceiptEdit();
     $('stat-total').textContent = stats.total;
     $('stat-human').textContent = stats.human;
     $('stat-nonhuman').textContent = stats.nonhuman;

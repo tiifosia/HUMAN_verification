@@ -62,7 +62,23 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); font-family:
 }
 .btn-open.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .head-right { display: flex; align-items: center; gap: 18px; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
-.receipt b { font-size: 17px; color: var(--ink); letter-spacing: 0.05em; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.receipt { position: relative; }
+.receipt-btn { font: inherit; font-size: 17px; font-weight: 700; color: var(--ink); letter-spacing: 0.05em; margin-left: 4px; font-variant-numeric: tabular-nums; background: none; padding: 2px 4px; border-radius: 4px; cursor: default; }
+.receipt-btn.editable { cursor: pointer; border-bottom: 1.5px dashed var(--ink-3); border-radius: 4px 4px 0 0; }
+.receipt-btn.editable:hover { background: #eef2fc; }
+.receipt-edit { position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; width: 300px; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.14); display: flex; flex-direction: column; gap: 10px; white-space: normal; color: var(--ink); }
+.re-title { font-size: 13px; font-weight: 700; color: var(--ink-3); }
+.re-row { display: flex; align-items: center; gap: 4px; font-size: 22px; font-weight: 700; letter-spacing: 0.05em; font-variant-numeric: tabular-nums; }
+.re-row span { color: var(--ink-3); }
+.re-row input { width: 56px; font: inherit; text-align: center; padding: 2px 4px; border: 1.5px solid var(--accent); border-radius: 6px; color: var(--ink); }
+.re-row input:focus { outline: none; box-shadow: 0 0 0 3px #dbe4fb; }
+.re-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--ink-2); line-height: 1.35; }
+.re-check input { margin-top: 2px; }
+.re-note { font-size: 12px; color: var(--ink-3); }
+.re-note.bad { color: var(--bad); font-weight: 700; }
+.re-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.re-btns button { height: 32px; padding: 0 14px; border-radius: 6px; font-size: 14px; font-weight: 700; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.re-btns #re-ok { background: var(--accent); border-color: var(--accent); color: #fff; }
 .stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
 .alert {
